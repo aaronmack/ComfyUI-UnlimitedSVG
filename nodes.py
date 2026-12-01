@@ -13,10 +13,9 @@ import comfy.utils
 import folder_paths
 from comfy_api.latest import io
 from comfy_api.latest._util.image_types import SVG
-from comfy.text_encoders.token_stream import stream_generated_tokens
 from server import PromptServer
 
-from .unlimited_svg import IMAGE_SIZE, UnlimitedSVGTokenizer, fit_box, te
+from .unlimited_svg import IMAGE_SIZE, UnlimitedSVGTokenizer, fit_box, stream_generated_tokens, te
 
 TAG = re.compile(r'''<(/?)([A-Za-z][\w:.-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(/?)>''')
 

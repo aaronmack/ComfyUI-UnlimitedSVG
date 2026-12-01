@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 import torch
@@ -9,6 +11,19 @@ from comfy import sd1_clip
 from comfy.text_encoders.llama import MLP, BaseGenerate, BaseLlama, Llama2_, moe_experts_forward
 
 from .deepencoder import DeepEncoder
+
+_sampled_tokens = ContextVar("unlimited_svg_sampled_tokens", default=None)
+
+try:
+    from comfy.text_encoders.token_stream import stream_generated_tokens
+except ImportError:
+    @contextmanager
+    def stream_generated_tokens(callback):
+        token = _sampled_tokens.set(([], callback))
+        try:
+            yield
+        finally:
+            _sampled_tokens.reset(token)
 
 IMAGE_TOKEN = 128815
 IMAGE_SIZE = 2048
@@ -106,6 +121,15 @@ class UnlimitedSVG(BaseLlama, BaseGenerate, torch.nn.Module):
         if embed["type"] == "image":
             return self.vision(pad_image(embed["data"].to(device, dtype=torch.float32))), None
         return None, None
+
+    def sample_token(self, *args, **kwargs):
+        token = super().sample_token(*args, **kwargs)
+        stream = _sampled_tokens.get()
+        if stream is not None:
+            ids, callback = stream
+            ids.append(token.item())
+            callback(ids)
+        return token
 
 
 class UnlimitedSVGTokenizer_(sd1_clip.SDTokenizer):
