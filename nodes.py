@@ -1,6 +1,7 @@
 import logging
 import re
 from io import BytesIO
+from time import monotonic
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
@@ -9,7 +10,8 @@ import comfy.utils
 import folder_paths
 from comfy_api.latest import io
 from comfy_api.latest._util.image_types import SVG
-from comfy_extras.nodes_textgen import _generate_text
+from comfy.text_encoders.token_stream import stream_generated_tokens
+from server import PromptServer
 
 from .unlimited_svg import IMAGE_SIZE, UnlimitedSVGTokenizer, fit_box, te
 
@@ -25,13 +27,11 @@ def load_clip(path):
     return comfy.sd.CLIP(target, embedding_directory=folder_paths.get_folder_paths("embeddings"), tokenizer_data=tokenizer_data, parameters=comfy.utils.calculate_parameters(sd), state_dict=[sd])
 
 
-def extract_svg(text):
+def close_svg(text):
     start = text.find("<svg")
-    if start < 0:
-        raise RuntimeError("The model did not write an SVG. Try another temperature or seed.")
     open_tags = []
     end = start
-    for tag in TAG.finditer(text, start):
+    for tag in TAG.finditer(text, max(start, 0)):
         end = tag.end()
         if tag[1]:
             open_tags.pop()
@@ -39,9 +39,15 @@ def extract_svg(text):
             open_tags.append(tag[2])
         if not open_tags:
             break
+    return text[start:end] + "".join(f"</{name}>" for name in reversed(open_tags)), len(open_tags)
+
+
+def extract_svg(text):
+    svg, open_tags = close_svg(text)
+    if not svg:
+        raise RuntimeError("The model did not write an SVG. Try another temperature or seed.")
     if open_tags:
-        logging.warning("SVG stopped at max_length; closed %d open elements. Increase max_length for the full image.", len(open_tags))
-    svg = text[start:end] + "".join(f"</{name}>" for name in reversed(open_tags))
+        logging.warning("SVG stopped at max_length; closed %d open elements. Increase max_length for the full image.", open_tags)
     try:
         ElementTree.fromstring(svg)
     except ElementTree.ParseError as e:
@@ -49,13 +55,33 @@ def extract_svg(text):
     return svg
 
 
-def crop_canvas(svg, height, width):
+def crop_canvas(svg, height, width, fit=False):
     x, y, w, h = (v * 1024 / IMAGE_SIZE for v in fit_box(height, width, IMAGE_SIZE))
     root = re.match(r"<svg\b[^>]*>", svg).group()
     cropped = re.sub(r'(?<=\s)viewBox="[^"]*"', f'viewBox="{x:g} {y:g} {w:g} {h:g}"', root)
-    cropped = re.sub(r'(?<=\s)width="[^"]*"', f'width="{width}"', cropped)
-    cropped = re.sub(r'(?<=\s)height="[^"]*"', f'height="{height}"', cropped)
+    cropped = re.sub(r'(?<=\s)width="[^"]*"', 'width="100%"' if fit else f'width="{width}"', cropped)
+    cropped = re.sub(r'(?<=\s)height="[^"]*"', "" if fit else f'height="{height}"', cropped)
     return cropped + svg[len(root):]
+
+
+def generate_svg_text(clip, tokens, node_id, height, width, **sampling):
+    server = PromptServer.instance
+    if node_id is None or server.client_id is None:
+        return clip.decode(clip.generate(tokens, **sampling))
+    next_preview = 0.0
+
+    def preview(ids):
+        nonlocal next_preview
+        now = monotonic()
+        if now < next_preview:
+            return
+        next_preview = now + 0.25
+        svg, _ = close_svg(clip.decode(ids))
+        if svg:
+            server.send_progress_text(crop_canvas(svg, height, width, fit=True), node_id, server.client_id)
+
+    with stream_generated_tokens(preview):
+        return clip.decode(clip.generate(tokens, **sampling))
 
 
 class UnlimitedSVGLoader(io.ComfyNode):
@@ -83,8 +109,8 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
             category="image",
             search_aliases=["vectorize", "trace", "svg"],
             inputs=[
-                io.Clip.Input("clip"),
                 io.Image.Input("image"),
+                io.Clip.Input("clip"),
                 io.Int.Input("max_length", default=30000, min=1, max=32768, tooltip="Maximum number of tokens in the SVG."),
                 io.Float.Input("temperature", default=0.0, min=0.0, max=2.0, step=0.01, tooltip="0 is deterministic. Keep 0-0.3 for diagrams, charts and CAD; use 0.5-0.8 for photos and natural scenes."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True, tooltip="Used when temperature is above 0."),
@@ -94,10 +120,10 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, clip, image, max_length, temperature, seed) -> io.NodeOutput:
+    def execute(cls, image, clip, max_length, temperature, seed) -> io.NodeOutput:
         svgs = []
         for i in range(image.shape[0]):
             tokens = clip.tokenize("SVG:", images=[image[i:i + 1]])
-            text = _generate_text(clip, tokens, cls.hidden.unique_id, do_sample=temperature > 0, max_length=max_length, temperature=temperature, top_k=0, top_p=1.0, min_p=0.0, repetition_penalty=1.0, seed=seed)
+            text = generate_svg_text(clip, tokens, cls.hidden.unique_id, image.shape[1], image.shape[2], do_sample=temperature > 0, max_length=max_length, temperature=temperature, top_k=0, top_p=1.0, min_p=0.0, repetition_penalty=1.0, seed=seed)
             svgs.append(BytesIO(crop_canvas(extract_svg(text), image.shape[1], image.shape[2]).encode("utf-8")))
         return io.NodeOutput(SVG(svgs))

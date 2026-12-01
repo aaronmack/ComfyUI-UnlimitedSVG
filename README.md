@@ -54,7 +54,10 @@ A ready-made workflow is in `example_workflows/image_to_svg.json`.
 
 ## Tips
 
-- The node shows the SVG text on the node while it is being written.
+- The node draws the SVG on itself while it is being written:
+
+  ![Live preview](docs/live_preview.jpg)
+
 - When a photo makes the output repeat the same shapes, raise `temperature`.
 - When the output reaches `max_length`, the node closes the SVG where it stopped and the console shows a warning; raise `max_length` for the full image.
 - On an RTX 5090 the model writes about 55-65 tokens per second and uses about 9 GB of VRAM; a 12,000-token SVG takes about 4 minutes.
