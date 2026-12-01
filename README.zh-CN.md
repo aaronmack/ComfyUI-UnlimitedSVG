@@ -17,7 +17,9 @@ git clone https://github.com/jtydhr88/ComfyUI-UnlimitedSVG
 
 ## 模型
 
-节点从 `ComfyUI/models/text_encoders` 读取一个 `.safetensors` 文件，用原始权重转换得到：
+下载 [`unlimited_svg.safetensors`](https://huggingface.co/jtydhr88/Unlimited-SVG-ComfyUI/blob/main/unlimited_svg.safetensors)（6.7 GB），放到 `ComfyUI/models/text_encoders`。权重和分词器都在这个文件里。
+
+想自己从原始权重生成这个文件：
 
 1. 下载 [baidu/Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG)（`model-00001-of-000001.safetensors` 和 `tokenizer.json`），放在同一个文件夹里。
 2. 用 ComfyUI 的 Python 运行转换脚本：
@@ -25,8 +27,6 @@ git clone https://github.com/jtydhr88/ComfyUI-UnlimitedSVG
 ```bash
 python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unlimited-SVG models/text_encoders/unlimited_svg.safetensors
 ```
-
-得到一个 6.7 GB 的文件，权重和分词器都在里面。
 
 ## 节点
 

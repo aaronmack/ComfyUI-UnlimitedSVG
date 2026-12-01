@@ -17,7 +17,9 @@ git clone https://github.com/jtydhr88/ComfyUI-UnlimitedSVG
 
 ## Model
 
-The node pack reads one `.safetensors` file from `ComfyUI/models/text_encoders`. Build it from the original weights:
+Download [`unlimited_svg.safetensors`](https://huggingface.co/jtydhr88/Unlimited-SVG-ComfyUI/blob/main/unlimited_svg.safetensors) (6.7 GB) into `ComfyUI/models/text_encoders`. The file holds the weights and the tokenizer.
+
+To build the file yourself from the original weights:
 
 1. Download [baidu/Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG) (`model-00001-of-000001.safetensors` and `tokenizer.json`) into one folder.
 2. Run the converter with ComfyUI's Python:
@@ -25,8 +27,6 @@ The node pack reads one `.safetensors` file from `ComfyUI/models/text_encoders`.
 ```bash
 python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unlimited-SVG models/text_encoders/unlimited_svg.safetensors
 ```
-
-The result is a single 6.7 GB file that holds the weights and the tokenizer.
 
 ## Nodes
 
