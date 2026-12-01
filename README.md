@@ -4,11 +4,11 @@ English | [中文](README.zh-CN.md)
 
 Turn any image into a structured, editable SVG inside ComfyUI, with Baidu's [Unlimited-SVG](https://github.com/baidu/Unlimited-SVG) model.
 
-![Diagram to SVG](docs/compare_diagram.jpg)
+![Line art to SVG](docs/compare_1.jpg)
 
-![Illustration to SVG](docs/compare_illustration.jpg)
+![Illustration to SVG](docs/compare_2.jpg)
 
-Text, boxes and arrows come out as real SVG elements (`<text>`, `<path>`, `<circle>`), grouped and named, ready to edit.
+Shapes and text come out as real SVG elements (`<path>`, `<circle>`, `<text>`), grouped and named, ready to edit.
 
 The model runs natively on ComfyUI's own text-generation stack: it loads as a `CLIP` model, is managed by ComfyUI's memory system, and its output plugs into the built-in **Save SVG** node.
 
@@ -45,6 +45,7 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 | `max_length` | Maximum number of tokens in the SVG. Complex images use 10,000 tokens and more. |
 | `temperature` | `0` is deterministic. Keep `0`-`0.3` for diagrams, charts and CAD; use `0.5`-`0.8` for photos and natural scenes. |
 | `seed` | Used when `temperature` is above `0`. |
+| `mask` | Optional. Transparent areas of the image, filled with white before conversion. Connect the `MASK` output of **Load Image** for images with a transparent background. |
 
 Connect the `SVG` output to **Save SVG**. The SVG keeps the aspect ratio and pixel size of the input image.
 
@@ -66,5 +67,3 @@ A ready-made workflow is in `example_workflows/image_to_svg.json`.
 ## License
 
 MIT, same as the original model. The vision encoder follows DeepSeek-OCR's DeepEncoder (SAM ViT-B + CLIP-L).
-
-The diagram in the first example is [Parliamentary monarchy diagram](https://commons.wikimedia.org/wiki/File:Parliamentary_monarchy_diagram.png) from Wikimedia Commons (public domain).

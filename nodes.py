@@ -5,6 +5,9 @@ from time import monotonic
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
+import torch
+import torch.nn.functional as F
+
 import comfy.sd
 import comfy.utils
 import folder_paths
@@ -114,13 +117,17 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
                 io.Int.Input("max_length", default=30000, min=1, max=32768, tooltip="Maximum number of tokens in the SVG."),
                 io.Float.Input("temperature", default=0.0, min=0.0, max=2.0, step=0.01, tooltip="0 is deterministic. Keep 0-0.3 for diagrams, charts and CAD; use 0.5-0.8 for photos and natural scenes."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True, tooltip="Used when temperature is above 0."),
+                io.Mask.Input("mask", optional=True, tooltip="Transparent areas of the image; they are filled with white before conversion. Connect the MASK output of Load Image."),
             ],
             outputs=[io.SVG.Output()],
             hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
-    def execute(cls, image, clip, max_length, temperature, seed) -> io.NodeOutput:
+    def execute(cls, image, clip, max_length, temperature, seed, mask=None) -> io.NodeOutput:
+        if mask is not None:
+            mask = F.interpolate(mask.reshape(-1, 1, mask.shape[-2], mask.shape[-1]), size=image.shape[1:3], mode="bilinear").movedim(1, -1)
+            image = torch.lerp(image[..., :3], torch.ones_like(image[..., :3]), mask.to(image))
         svgs = []
         for i in range(image.shape[0]):
             tokens = clip.tokenize("SVG:", images=[image[i:i + 1]])
