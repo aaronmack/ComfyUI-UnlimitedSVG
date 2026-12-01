@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-unlimitedsvg"
+description = "Turn any image into a structured, editable SVG with Baidu's Unlimited-SVG model, running natively on ComfyUI's text-generation stack."
+version = "1.0.0"
+license = {text = "MIT"}
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/jtydhr88/ComfyUI-UnlimitedSVG"
+
+[tool.comfy]
+PublisherId = "jtydhr88"
+DisplayName = "Unlimited SVG"
+Icon = ""

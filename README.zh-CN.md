@@ -1,0 +1,57 @@
+[English](README.md) | 中文
+
+# ComfyUI-UnlimitedSVG
+
+在 ComfyUI 里用百度的 [Unlimited-SVG](https://github.com/baidu/Unlimited-SVG) 模型，把任意图片转成结构清晰、可以继续编辑的 SVG。
+
+模型直接跑在 ComfyUI 自带的文本生成框架上：以 `CLIP` 模型的形式加载，显存由 ComfyUI 统一管理，输出可以直接接内置的 **Save SVG** 节点。
+
+## 安装
+
+把仓库克隆到 `ComfyUI/custom_nodes`，然后重启 ComfyUI：
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/jtydhr88/ComfyUI-UnlimitedSVG
+```
+
+## 模型
+
+节点从 `ComfyUI/models/text_encoders` 读取一个 `.safetensors` 文件，用原始权重转换得到：
+
+1. 下载 [baidu/Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG)（`model-00001-of-000001.safetensors` 和 `tokenizer.json`），放在同一个文件夹里。
+2. 用 ComfyUI 的 Python 运行转换脚本：
+
+```bash
+python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unlimited-SVG models/text_encoders/unlimited_svg.safetensors
+```
+
+得到一个 6.7 GB 的文件，权重和分词器都在里面。
+
+## 节点
+
+**Load Unlimited SVG Model**（`loaders`）加载转换好的文件，输出 `CLIP`。
+
+**Image to SVG (Unlimited SVG)**（`image`）把一批图片逐张转成 SVG。
+
+| 输入 | 含义 |
+|---|---|
+| `max_length` | SVG 最多生成多少个 token。复杂图片会用到一万以上。 |
+| `temperature` | `0` 时结果固定。示意图、图表、CAD 用 `0`-`0.3`；照片和自然场景用 `0.5`-`0.8`。 |
+| `seed` | `temperature` 大于 `0` 时生效。 |
+
+把 `SVG` 输出接到 **Save SVG**。生成的 SVG 保持原图的宽高比和像素尺寸。
+
+现成的工作流在 `example_workflows/image_to_svg.json`。
+
+## 使用提示
+
+- 生成过程中，节点上会实时显示正在写出的 SVG 文本。
+- 照片类图片如果反复输出同样的形状，把 `temperature` 调高。
+- 节点提示 SVG 不完整时，把 `max_length` 调大。
+- RTX 5090 上每秒约 55-65 个 token，占用约 9 GB 显存；一万二千 token 的 SVG 大约 4 分钟。
+- 加载出来的模型也能接内置的 **Generate Text** 节点：连上图片，提示词写 `SVG:`，得到原始文本。
+
+## 许可
+
+MIT，与原模型一致。视觉编码器沿用 DeepSeek-OCR 的 DeepEncoder（SAM ViT-B + CLIP-L）。

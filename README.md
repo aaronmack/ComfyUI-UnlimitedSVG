@@ -1,0 +1,57 @@
+English | [中文](README.zh-CN.md)
+
+# ComfyUI-UnlimitedSVG
+
+Turn any image into a structured, editable SVG inside ComfyUI, with Baidu's [Unlimited-SVG](https://github.com/baidu/Unlimited-SVG) model.
+
+The model runs natively on ComfyUI's own text-generation stack: it loads as a `CLIP` model, is managed by ComfyUI's memory system, and its output plugs into the built-in **Save SVG** node.
+
+## Install
+
+Clone this repository into `ComfyUI/custom_nodes` and restart ComfyUI:
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/jtydhr88/ComfyUI-UnlimitedSVG
+```
+
+## Model
+
+The node pack reads one `.safetensors` file from `ComfyUI/models/text_encoders`. Build it from the original weights:
+
+1. Download [baidu/Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG) (`model-00001-of-000001.safetensors` and `tokenizer.json`) into one folder.
+2. Run the converter with ComfyUI's Python:
+
+```bash
+python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unlimited-SVG models/text_encoders/unlimited_svg.safetensors
+```
+
+The result is a single 6.7 GB file that holds the weights and the tokenizer.
+
+## Nodes
+
+**Load Unlimited SVG Model** (`loaders`) loads the converted file and outputs a `CLIP`.
+
+**Image to SVG (Unlimited SVG)** (`image`) converts each image of a batch to an SVG.
+
+| Input | Meaning |
+|---|---|
+| `max_length` | Maximum number of tokens in the SVG. Complex images use 10,000 tokens and more. |
+| `temperature` | `0` is deterministic. Keep `0`-`0.3` for diagrams, charts and CAD; use `0.5`-`0.8` for photos and natural scenes. |
+| `seed` | Used when `temperature` is above `0`. |
+
+Connect the `SVG` output to **Save SVG**. The SVG keeps the aspect ratio and pixel size of the input image.
+
+A ready-made workflow is in `example_workflows/image_to_svg.json`.
+
+## Tips
+
+- The node shows the SVG text on the node while it is being written.
+- When a photo makes the output repeat the same shapes, raise `temperature`.
+- When the node reports an incomplete SVG, raise `max_length`.
+- On an RTX 5090 the model writes about 55-65 tokens per second and uses about 9 GB of VRAM; a 12,000-token SVG takes about 4 minutes.
+- The loaded model also works with the built-in **Generate Text** node: connect an image and use the prompt `SVG:` to get the raw text.
+
+## License
+
+MIT, same as the original model. The vision encoder follows DeepSeek-OCR's DeepEncoder (SAM ViT-B + CLIP-L).
