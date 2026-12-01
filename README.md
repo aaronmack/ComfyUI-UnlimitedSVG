@@ -4,6 +4,12 @@ English | [中文](README.zh-CN.md)
 
 Turn any image into a structured, editable SVG inside ComfyUI, with Baidu's [Unlimited-SVG](https://github.com/baidu/Unlimited-SVG) model.
 
+![Diagram to SVG](docs/compare_diagram.jpg)
+
+![Illustration to SVG](docs/compare_illustration.jpg)
+
+Text, boxes and arrows come out as real SVG elements (`<text>`, `<path>`, `<circle>`), grouped and named, ready to edit.
+
 The model runs natively on ComfyUI's own text-generation stack: it loads as a `CLIP` model, is managed by ComfyUI's memory system, and its output plugs into the built-in **Save SVG** node.
 
 ## Install
@@ -42,6 +48,8 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 
 Connect the `SVG` output to **Save SVG**. The SVG keeps the aspect ratio and pixel size of the input image.
 
+![Workflow](docs/workflow.jpg)
+
 A ready-made workflow is in `example_workflows/image_to_svg.json`.
 
 ## Tips
@@ -55,3 +63,5 @@ A ready-made workflow is in `example_workflows/image_to_svg.json`.
 ## License
 
 MIT, same as the original model. The vision encoder follows DeepSeek-OCR's DeepEncoder (SAM ViT-B + CLIP-L).
+
+The diagram in the first example is [Parliamentary monarchy diagram](https://commons.wikimedia.org/wiki/File:Parliamentary_monarchy_diagram.png) from Wikimedia Commons (public domain).

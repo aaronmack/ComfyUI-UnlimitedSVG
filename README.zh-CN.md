@@ -4,6 +4,12 @@
 
 在 ComfyUI 里用百度的 [Unlimited-SVG](https://github.com/baidu/Unlimited-SVG) 模型，把任意图片转成结构清晰、可以继续编辑的 SVG。
 
+![示意图转 SVG](docs/compare_diagram.jpg)
+
+![插画转 SVG](docs/compare_illustration.jpg)
+
+文字、方框、箭头都会写成真正的 SVG 元素（`<text>`、`<path>`、`<circle>`），分好组、起好名字，可以直接编辑。
+
 模型直接跑在 ComfyUI 自带的文本生成框架上：以 `CLIP` 模型的形式加载，显存由 ComfyUI 统一管理，输出可以直接接内置的 **Save SVG** 节点。
 
 ## 安装
@@ -42,6 +48,8 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 
 把 `SVG` 输出接到 **Save SVG**。生成的 SVG 保持原图的宽高比和像素尺寸。
 
+![工作流](docs/workflow.jpg)
+
 现成的工作流在 `example_workflows/image_to_svg.json`。
 
 ## 使用提示
@@ -55,3 +63,5 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 ## 许可
 
 MIT，与原模型一致。视觉编码器沿用 DeepSeek-OCR 的 DeepEncoder（SAM ViT-B + CLIP-L）。
+
+第一个例子里的示意图是 Wikimedia Commons 上的 [Parliamentary monarchy diagram](https://commons.wikimedia.org/wiki/File:Parliamentary_monarchy_diagram.png)（公有领域）。
