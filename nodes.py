@@ -1,6 +1,8 @@
+import logging
 import re
 from io import BytesIO
 from types import SimpleNamespace
+from xml.etree import ElementTree
 
 import comfy.sd
 import comfy.utils
@@ -11,6 +13,8 @@ from comfy_extras.nodes_textgen import _generate_text
 
 from .unlimited_svg import IMAGE_SIZE, UnlimitedSVGTokenizer, fit_box, te
 
+TAG = re.compile(r'''<(/?)([A-Za-z][\w:.-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(/?)>''')
+
 
 def load_clip(path):
     sd = comfy.utils.load_torch_file(path, safe_load=True)
@@ -19,6 +23,30 @@ def load_clip(path):
     tokenizer_data = {"unlimited_svg_tokenizer_json": sd.pop("tokenizer_json").numpy().tobytes().decode("utf-8")}
     target = SimpleNamespace(params={}, clip=te(sd["model.norm.weight"].dtype), tokenizer=UnlimitedSVGTokenizer)
     return comfy.sd.CLIP(target, embedding_directory=folder_paths.get_folder_paths("embeddings"), tokenizer_data=tokenizer_data, parameters=comfy.utils.calculate_parameters(sd), state_dict=[sd])
+
+
+def extract_svg(text):
+    start = text.find("<svg")
+    if start < 0:
+        raise RuntimeError("The model did not write an SVG. Try another temperature or seed.")
+    open_tags = []
+    end = start
+    for tag in TAG.finditer(text, start):
+        end = tag.end()
+        if tag[1]:
+            open_tags.pop()
+        elif not tag[3]:
+            open_tags.append(tag[2])
+        if not open_tags:
+            break
+    if open_tags:
+        logging.warning("SVG stopped at max_length; closed %d open elements. Increase max_length for the full image.", len(open_tags))
+    svg = text[start:end] + "".join(f"</{name}>" for name in reversed(open_tags))
+    try:
+        ElementTree.fromstring(svg)
+    except ElementTree.ParseError as e:
+        raise RuntimeError(f"The model wrote an invalid SVG ({e}). Try another temperature or seed.") from e
+    return svg
 
 
 def crop_canvas(svg, height, width):
@@ -71,8 +99,5 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
         for i in range(image.shape[0]):
             tokens = clip.tokenize("SVG:", images=[image[i:i + 1]])
             text = _generate_text(clip, tokens, cls.hidden.unique_id, do_sample=temperature > 0, max_length=max_length, temperature=temperature, top_k=0, top_p=1.0, min_p=0.0, repetition_penalty=1.0, seed=seed)
-            match = re.search(r"<svg\b.*?</svg>", text, re.DOTALL)
-            if match is None:
-                raise RuntimeError("The SVG is incomplete. Increase max_length, or raise the temperature if the output repeats itself.")
-            svgs.append(BytesIO(crop_canvas(match.group(), image.shape[1], image.shape[2]).encode("utf-8")))
+            svgs.append(BytesIO(crop_canvas(extract_svg(text), image.shape[1], image.shape[2]).encode("utf-8")))
         return io.NodeOutput(SVG(svgs))

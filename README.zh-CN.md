@@ -48,7 +48,7 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 
 - 生成过程中，节点上会实时显示正在写出的 SVG 文本。
 - 照片类图片如果反复输出同样的形状，把 `temperature` 调高。
-- 节点提示 SVG 不完整时，把 `max_length` 调大。
+- 输出写到 `max_length` 时，节点会在停下的位置把 SVG 收尾，控制台给出警告；想要完整画面就把 `max_length` 调大。
 - RTX 5090 上每秒约 55-65 个 token，占用约 9 GB 显存；一万二千 token 的 SVG 大约 4 分钟。
 - 加载出来的模型也能接内置的 **Generate Text** 节点：连上图片，提示词写 `SVG:`，得到原始文本。
 

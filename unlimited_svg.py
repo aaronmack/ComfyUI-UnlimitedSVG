@@ -118,6 +118,9 @@ class UnlimitedSVGTokenizer(sd1_clip.SD1Tokenizer):
         super().__init__(embedding_directory=embedding_directory, tokenizer_data=tokenizer_data, name="unlimited_svg", tokenizer=UnlimitedSVGTokenizer_)
 
     def tokenize_with_weights(self, text, return_word_ids=False, images=[], **kwargs):
+        image = kwargs.get("image", None)
+        if image is not None and len(images) == 0:
+            images = [image[i:i + 1] for i in range(image.shape[0])]
         tokens = super().tokenize_with_weights("<image> " * len(images) + text, return_word_ids=return_word_ids, **kwargs)
         images = iter(images)
         for r in tokens["unlimited_svg"]:
