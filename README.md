@@ -46,6 +46,7 @@ python custom_nodes/ComfyUI-UnlimitedSVG/scripts/convert_weights.py /path/to/Unl
 | `temperature` | `0` is deterministic. Keep `0`-`0.3` for diagrams, charts and CAD; use `0.5`-`0.8` for photos and natural scenes. |
 | `seed` | Used when `temperature` is above `0`. |
 | `mask` | Optional. Transparent areas of the image, filled with white before conversion. Connect the `MASK` output of **Load Image** for images with a transparent background. |
+| `on_max_length` | Optional. What happens when the SVG reaches `max_length` before it is finished: `close` (default) closes it and keeps the partial image; `error` fails the run, so apps driving ComfyUI never receive a partial image as a result. |
 
 Connect the `SVG` output to **Save SVG**. The SVG keeps the aspect ratio and pixel size of the input image.
 
@@ -60,7 +61,7 @@ A ready-made workflow is in `example_workflows/image_to_svg.json`.
   ![Live preview](docs/live_preview.jpg)
 
 - When a photo makes the output repeat the same shapes, raise `temperature`.
-- When the output reaches `max_length`, the node closes the SVG where it stopped and the console shows a warning; raise `max_length` for the full image.
+- When the output reaches `max_length`, the node closes the SVG where it stopped and the console shows a warning (or fails, with `on_max_length` set to `error`); raise `max_length` for the full image.
 - On an RTX 5090 the model writes about 55-65 tokens per second and uses about 9 GB of VRAM; a 12,000-token SVG takes about 4 minutes.
 - The loaded model also works with the built-in **Generate Text** node: connect an image and use the prompt `SVG:` to get the raw text.
 

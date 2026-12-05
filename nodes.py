@@ -44,11 +44,13 @@ def close_svg(text):
     return text[start:end] + "".join(f"</{name}>" for name in reversed(open_tags)), len(open_tags)
 
 
-def extract_svg(text):
+def extract_svg(text, max_length=None, on_max_length="close"):
     svg, open_tags = close_svg(text)
     if not svg:
         raise RuntimeError("The model did not write an SVG. Try another temperature or seed.")
     if open_tags:
+        if on_max_length == "error":
+            raise RuntimeError(f"The SVG stopped before it was finished (max_length {max_length}); {open_tags} elements were still open, so part of the image is missing. Increase max_length or use a simpler image.")
         logging.warning("SVG stopped at max_length; closed %d open elements. Increase max_length for the full image.", open_tags)
     try:
         ElementTree.fromstring(svg)
@@ -117,13 +119,14 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
                 io.Float.Input("temperature", default=0.0, min=0.0, max=2.0, step=0.01, tooltip="0 is deterministic. Keep 0-0.3 for diagrams, charts and CAD; use 0.5-0.8 for photos and natural scenes."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True, tooltip="Used when temperature is above 0."),
                 io.Mask.Input("mask", optional=True, tooltip="Transparent areas of the image; they are filled with white before conversion. Connect the MASK output of Load Image."),
+                io.Combo.Input("on_max_length", options=["close", "error"], default="close", optional=True, tooltip="When the SVG is cut off at max_length: close it and keep the partial image, or fail the run."),
             ],
             outputs=[io.SVG.Output()],
             hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
-    def execute(cls, image, clip, max_length, temperature, seed, mask=None) -> io.NodeOutput:
+    def execute(cls, image, clip, max_length, temperature, seed, mask=None, on_max_length="close") -> io.NodeOutput:
         if mask is not None:
             mask = F.interpolate(mask.reshape(-1, 1, mask.shape[-2], mask.shape[-1]), size=image.shape[1:3], mode="bilinear").movedim(1, -1)
             image = torch.lerp(image[..., :3], torch.ones_like(image[..., :3]), mask.to(image))
@@ -131,5 +134,5 @@ class UnlimitedSVGImageToSVG(io.ComfyNode):
         for i in range(image.shape[0]):
             tokens = clip.tokenize("SVG:", images=[image[i:i + 1]])
             text = generate_svg_text(clip, tokens, cls.hidden.unique_id, image.shape[1], image.shape[2], do_sample=temperature > 0, max_length=max_length, temperature=temperature, top_k=0, top_p=1.0, min_p=0.0, repetition_penalty=1.0, seed=seed)
-            svgs.append(BytesIO(crop_canvas(extract_svg(text), image.shape[1], image.shape[2]).encode("utf-8")))
+            svgs.append(BytesIO(crop_canvas(extract_svg(text, max_length, on_max_length), image.shape[1], image.shape[2]).encode("utf-8")))
         return io.NodeOutput(SVG(svgs))
